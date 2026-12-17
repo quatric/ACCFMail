@@ -33,6 +33,7 @@ Plaintext:
   N-0x14 u8[20]  HMAC-SHA1 over plaintext[0 : N-0x18] with key
                  u64be(wii_number) || S || 45 30 39 CB FE 19 DA 72
 """
+
 import hashlib
 import hmac
 import os
@@ -62,14 +63,13 @@ def decrypt(blob: bytes, wii_number: int) -> dict:
     if n <= 0 or n % 16:
         raise ValueError("bad blob length %d" % len(blob))
 
-    iv = blob[n:n + 0x10]
-    r4 = blob[n + 0x10:n + 0x14]
+    iv = blob[n : n + 0x10]
+    r4 = blob[n + 0x10 : n + 0x14]
     pt = AES.new(_aes_key(r4, wii_number), AES.MODE_CBC, iv).decrypt(blob[:n])
 
-    salt = pt[n - TRAILER_SIZE:n - 0x14]
-    want = pt[n - 0x14:n]
-    got = hmac.new(_hmac_key(salt, wii_number), pt[:n - TRAILER_SIZE],
-                   hashlib.sha1).digest()
+    salt = pt[n - TRAILER_SIZE : n - 0x14]
+    want = pt[n - 0x14 : n]
+    got = hmac.new(_hmac_key(salt, wii_number), pt[: n - TRAILER_SIZE], hashlib.sha1).digest()
     if not hmac.compare_digest(got, want):
         raise ValueError("HMAC mismatch (wrong Wii Number, or corrupt blob)")
 
@@ -82,7 +82,7 @@ def decrypt(blob: bytes, wii_number: int) -> dict:
         raise ValueError("header Wii Number does not match the envelope")
 
     count, off2 = packed >> 14, packed & 0x3FFF
-    data = pt[HEADER_SIZE:HEADER_SIZE + length]
+    data = pt[HEADER_SIZE : HEADER_SIZE + length]
     return {
         "wii_number": hdr_num,
         "version": ver,
@@ -94,19 +94,18 @@ def decrypt(blob: bytes, wii_number: int) -> dict:
     }
 
 
-def encrypt(payload: bytes, wii_number: int, typ: int, second_offset: int = 0,
-            count: int = 1) -> bytes:
+def encrypt(payload: bytes, wii_number: int, typ: int, second_offset: int = 0, count: int = 1) -> bytes:
     """Build an attachment blob the game will accept."""
     n = (len(payload) + 0x47) & ~0xF
     pt = bytearray(n)
-    struct.pack_into(">Q8sIIHH", pt, 0, wii_number, MAGIC, len(payload), 2,
-                     (count << 14) | (second_offset & 0x3FFF), typ)
-    pt[HEADER_SIZE:HEADER_SIZE + len(payload)] = payload
+    struct.pack_into(
+        ">Q8sIIHH", pt, 0, wii_number, MAGIC, len(payload), 2, (count << 14) | (second_offset & 0x3FFF), typ
+    )
+    pt[HEADER_SIZE : HEADER_SIZE + len(payload)] = payload
 
     salt = os.urandom(4)
-    pt[n - TRAILER_SIZE:n - 0x14] = salt
-    pt[n - 0x14:n] = hmac.new(_hmac_key(salt, wii_number),
-                              bytes(pt[:n - TRAILER_SIZE]), hashlib.sha1).digest()
+    pt[n - TRAILER_SIZE : n - 0x14] = salt
+    pt[n - 0x14 : n] = hmac.new(_hmac_key(salt, wii_number), bytes(pt[: n - TRAILER_SIZE]), hashlib.sha1).digest()
 
     iv, r4 = os.urandom(16), os.urandom(4)
     ct = AES.new(_aes_key(r4, wii_number), AES.MODE_CBC, iv).encrypt(bytes(pt))
@@ -115,8 +114,7 @@ def encrypt(payload: bytes, wii_number: int, typ: int, second_offset: int = 0,
 
 def main(argv):
     if len(argv) != 3:
-        print("usage: accf_attach.py <attachment.bin> <sender_wii_number>",
-              file=sys.stderr)
+        print("usage: accf_attach.py <attachment.bin> <sender_wii_number>", file=sys.stderr)
         return 2
 
     with open(argv[1], "rb") as f:
