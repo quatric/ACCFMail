@@ -139,7 +139,7 @@ covers the unrelated server-side DLC distribution format for the same game.
 
 MIT — see [LICENSE](LICENSE).
 
-Copyright (c) 2026 quatric
+Copyright (c) 2026-2027 quatric
 
 
 ---
